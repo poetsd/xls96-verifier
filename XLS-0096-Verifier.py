@@ -17,7 +17,8 @@ PART A - Confidential lifecycle
 PART B - TransferFee interaction (XLS-0096 section 6.4)
   Section 6.4 states that confidential balances and a nonzero TransferFee are
   mutually exclusive, in both directions. This part attempts both transitions
-  and reports the actual result codes.
+  and reports the actual result codes. B2c then checks the way out for a
+  fee-bearing issuance: lower the fee to zero first, then enable the flag.
 
 PART C - Confidential send between holders
   Opts a second holder in, sends an amount from one holder to the other with
@@ -314,6 +315,43 @@ if code == "tesSUCCESS":
             code.startswith("tec") or code.startswith("tem"),
             f"spec 6.4 expects a rejection; observed: {code}",
         )
+
+        # B2c. The way out: if the fee is mutable, lower it to zero first,
+        # then enable the confidential flag. Whatever the ledger returns is
+        # reported as-is; a rejection here would mean reissuing is required.
+        print("\nB2c. Lowering TransferFee to 0 on the fee-bearing issuance...")
+        try:
+            code, _ = send(
+                MPTokenIssuanceSet(
+                    account=issuer.address,
+                    mptoken_issuance_id=fee_mpt_id,
+                    transfer_fee=0,
+                ),
+                issuer,
+            )
+        except Exception as exc:
+            code = f"REJECTED_CLIENT_SIDE: {type(exc).__name__}: {exc}"
+        record(
+            "B2c-1 fee-bearing issuance lowers TransferFee to 0",
+            code == "tesSUCCESS",
+            f"observed: {code}",
+        )
+
+        if code == "tesSUCCESS":
+            print(f"\n  Enabling {flag.name} now that the fee is 0...")
+            code, _ = send(
+                MPTokenIssuanceSet(
+                    account=issuer.address,
+                    mptoken_issuance_id=fee_mpt_id,
+                    flags=flag,
+                ),
+                issuer,
+            )
+            record(
+                "B2c-2 confidential flag accepted once the fee is 0",
+                code == "tesSUCCESS",
+                f"observed: {code}",
+            )
 
 
 # ---------------------------------------------------------------------------

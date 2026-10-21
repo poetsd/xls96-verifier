@@ -39,6 +39,12 @@ reports what the ledger returns.
 | B1 | A confidential issuance refuses a nonzero `TransferFee` |
 | B2a | A fee-bearing issuance (2.5%) can be created normally |
 | B2b | That fee-bearing issuance refuses the confidential-balance flag |
+| B2c-1 | The fee-bearing issuance can lower its `TransferFee` to 0 |
+| B2c-2 | Once the fee is 0, the confidential-balance flag is accepted |
+
+B2c is the way out for an issuer that already charges a fee: drop the fee to
+zero first, then enable confidentiality. After that, B1 applies, so the fee
+can never come back.
 
 **Part C — confidential send between holders**
 
@@ -63,7 +69,7 @@ right value while the transaction itself carried no plaintext amount.
 
 ## Result
 
-As of the run recorded below, **20/20 checks passed** on Devnet:
+As of the run recorded below, **22/22 checks passed** on Devnet:
 
 ```
 PASS  A7 auditor reads the same value from a different ciphertext
@@ -74,6 +80,10 @@ PASS  B1 confidential issuance refuses a nonzero TransferFee
       spec 6.4 expects tecNO_PERMISSION; observed: tecNO_PERMISSION
 PASS  B2b fee-bearing issuance refuses the confidential flag
       spec 6.4 expects a rejection; observed: tecNO_PERMISSION
+PASS  B2c-1 fee-bearing issuance lowers TransferFee to 0
+      observed: tesSUCCESS
+PASS  B2c-2 confidential flag accepted once the fee is 0
+      observed: tesSUCCESS
 PASS  C7 sender debited by the sent amount
       expected 9000, got 9000
 PASS  C8 recipient credited the sent amount
@@ -81,12 +91,14 @@ PASS  C8 recipient credited the sent amount
 PASS  C9 auditor reads the transferred amount
       expected 3000, got 3000
 
-20/20 checks passed.
+22/22 checks passed.
 ```
 
-Because enabling confidential balances is one-way, B1 and B2b together mean an
-issuer chooses between confidentiality and native transfer fees **permanently**,
-in whichever order the choice is made. That observation is the basis of
+Because enabling confidential balances is one-way, B1, B2b and B2c together
+mean that an issuer chooses between confidentiality and native transfer fees
+**permanently**, in whichever order the choice is made. An issuer that already
+charges a fee can still adopt confidentiality without reissuing, provided the
+fee is mutable, but only by giving the fee up for good. That observation is the basis of
 [XRPL-Standards Discussion #644](https://github.com/XRPLF/XRPL-Standards/discussions/644).
 
 ## Running it
