@@ -9,6 +9,14 @@ Nothing is asserted that the script did not actually observe on-ledger. Every
 check prints the transaction result code the ledger returned, so a reader can
 see what happened rather than take the script's word for it.
 
+## Status
+
+- The TransferFee finding below is now part of the XLS-0096 specification as
+  FAQ Appendix A.15 ([XRPL-Standards #669](https://github.com/XRPLF/XRPL-Standards/pull/669), merged).
+- A follow-up noting that the B2c path also requires the DynamicMPT amendment
+  is under review ([XRPL-Standards #678](https://github.com/XRPLF/XRPL-Standards/pull/678)).
+  See [Mainnet check](#mainnet-check-dynamicmpt-not-enabled) below.
+
 ## What it checks
 
 **Part A — confidential lifecycle**
@@ -45,6 +53,10 @@ reports what the ledger returns.
 B2c is the way out for an issuer that already charges a fee: drop the fee to
 zero first, then enable confidentiality. After that, B1 applies, so the fee
 can never come back.
+
+Both B2c steps change an issuance after creation, which requires the
+DynamicMPT amendment. Devnet has it enabled; Mainnet does not yet (see
+[Mainnet check](#mainnet-check-dynamicmpt-not-enabled)).
 
 **Part C — confidential send between holders**
 
@@ -98,8 +110,44 @@ Because enabling confidential balances is one-way, B1, B2b and B2c together
 mean that an issuer chooses between confidentiality and native transfer fees
 **permanently**, in whichever order the choice is made. An issuer that already
 charges a fee can still adopt confidentiality without reissuing, provided the
-fee is mutable, but only by giving the fee up for good. That observation is the basis of
+fee is mutable and DynamicMPT is enabled, but only by giving the fee up for good.
+That observation is the basis of
 [XRPL-Standards Discussion #644](https://github.com/XRPLF/XRPL-Standards/discussions/644).
+
+## Mainnet check (DynamicMPT not enabled)
+
+The B2c path was also checked on Mainnet with the `simulate` RPC, which
+evaluates a transaction without signing or submitting it. On ledger 108079178
+(2026-11-03), with both `ConfidentialTransfer` and `DynamicMPT` not yet enabled,
+against a live fee-bearing issuance
+(`0476D692478E9F0F8D7F66813EEA2785F3638FFD74F7ED73`, `TransferFee` 500):
+
+| Request | Result |
+|---|---|
+| `MPTokenIssuanceSet` with `TransferFee: 0` (B2c-1) | `temDISABLED` |
+| `MPTokenIssuanceSet` with `tfMPTSetCanHoldConfidentialBalance` (B2c-2) | `temDISABLED` |
+| Control: `tfMPTLock` on an issuance without `lsfMPTCanLock` | `tecNO_PERMISSION` |
+
+The control shows the request reached transaction validation, so the
+`temDISABLED` results come from the missing amendment, not from the tooling.
+Lowering the fee involves no confidential logic, so B2c-1 isolates DynamicMPT.
+B2c-2 cannot be separated on Mainnet while both amendments are off; there the
+basis is spec §13.4.1.
+
+What this means for activation order: if `ConfidentialTransfer` is enabled
+before `DynamicMPT`, an existing issuance cannot enable confidential balances
+at all, with or without a fee, and would have to reissue.
+
+To reproduce, send this to any Mainnet node (no key needed):
+
+```json
+{"method": "simulate", "params": [{"tx_json": {
+  "TransactionType": "MPTokenIssuanceSet",
+  "Account": "rfXMq3BMX2dTzJtG4pnhr49u6sHkVQXpWL",
+  "MPTokenIssuanceID": "0476D692478E9F0F8D7F66813EEA2785F3638FFD74F7ED73",
+  "TransferFee": 0
+}}]}
+```
 
 ## Running it
 
@@ -129,8 +177,8 @@ Then upload the script and run it with `%run XLS-0096-Verifier.py`.
 - **Devnet only.** Every account is created fresh from the faucet and holds no
   real value. Devnet is reset periodically, so explorer links from old runs
   eventually stop resolving — rerun the script to generate current ones.
-- `ConfidentialTransfer` is an amendment still open for voting, so this
-  behaviour is not available on Mainnet.
+- `ConfidentialTransfer` and `DynamicMPT` are amendments still open for voting,
+  so this behaviour is not available on Mainnet.
 - `xrpl-py` raises `XRPLReliableSubmissionException` on `tec`-class results
   even though those results are written to a validated ledger. The script
   recovers the result code from the exception so that a rejection is reported
@@ -141,6 +189,8 @@ Then upload the script and run it with `%run XLS-0096-Verifier.py`.
 
 - [XLS-0096 specification](https://xls.xrpl.org/xls/XLS-0096-confidential-mpt.html)
 - [Discussion #644 — the TransferFee question this repo backs](https://github.com/XRPLF/XRPL-Standards/discussions/644)
+- [PR #669 — FAQ A.15 (merged)](https://github.com/XRPLF/XRPL-Standards/pull/669)
+- [PR #678 — DynamicMPT note for A.15](https://github.com/XRPLF/XRPL-Standards/pull/678)
 - [Discussion #372 — the original XLS-96 thread (closed)](https://github.com/XRPLF/XRPL-Standards/discussions/372)
 - [Issue an MPT for Confidential Transfers (xrpl.org tutorial)](https://xrpl.org/docs/tutorials/tokens/mpts/issue-mpt-for-confidential-transfers)
 - [Send Confidential MPT Payments (xrpl.org tutorial)](https://xrpl.org/docs/tutorials/payments/send-confidential-payments)
