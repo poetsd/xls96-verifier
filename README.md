@@ -132,11 +132,12 @@ The control shows the request reached transaction validation, so the
 `temDISABLED` results come from the missing amendment, not from the tooling.
 Lowering the fee involves no confidential logic, so B2c-1 isolates DynamicMPT.
 B2c-2 cannot be separated on Mainnet while both amendments are off; there the
-basis is spec §13.4.1.
+basis is spec §3.11.5.1.
 
 What this means for activation order: if `ConfidentialTransfer` is enabled
-before `DynamicMPT`, an existing issuance cannot enable confidential balances
-at all, with or without a fee, and would have to reissue.
+before `DynamicMPT`, an existing issuance cannot enable confidential balances,
+with or without a fee, until `DynamicMPT` is enabled too; until then, reissuing
+is the only way to use them.
 
 To reproduce, send this to any Mainnet node (no key needed):
 
